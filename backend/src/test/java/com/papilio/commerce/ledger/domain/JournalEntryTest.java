@@ -125,4 +125,30 @@ class JournalEntryTest {
         assertThat(AccountType.EQUITY.normalDirection()).isEqualTo(EntryDirection.CREDIT);
         assertThat(AccountType.REVENUE.normalDirection()).isEqualTo(EntryDirection.CREDIT);
     }
+    @Test void rejectsNetZeroAcrossAllAccounts() {
+        assertThatThrownBy(() -> entry(List.of(line(asset, EntryDirection.DEBIT, "10"),
+                line(asset, EntryDirection.CREDIT, "10"), line(liability, EntryDirection.DEBIT, "20"),
+                line(liability, EntryDirection.CREDIT, "20")))).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test void permitsMixedDirectionsOnAccountWithRealNetEffect() {
+        assertThat(entry(List.of(line(asset, EntryDirection.DEBIT, "15"),
+                line(asset, EntryDirection.CREDIT, "5"), line(liability, EntryDirection.CREDIT, "10"))).lines()).hasSize(3);
+    }
+
+    @Test void rejectsAmbiguousReferences() {
+        for (String reference : List.of(" payment-1", "payment-1 ", "payment\n1", "x".repeat(129))) {
+            assertThatThrownBy(() -> JournalEntry.create(UUID.randomUUID(), reference, NOW, balanced()))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Test void reversalCancelsNetEffectPerAccount() {
+        JournalEntry e = entry(balanced());
+        JournalEntry r = e.reverse(UUID.randomUUID(), "reverse-1", NOW);
+        java.util.Map<UUID, java.math.BigDecimal> net = new java.util.HashMap<>();
+        java.util.stream.Stream.concat(e.lines().stream(), r.lines().stream()).forEach(l ->
+                net.merge(l.account().id(), l.direction() == EntryDirection.DEBIT ? l.amount().amount() : l.amount().amount().negate(), java.math.BigDecimal::add));
+        assertThat(net.values()).allMatch(v -> v.signum() == 0);
+    }
 }

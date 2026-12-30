@@ -9,3 +9,5 @@ Full reversals swap all directions, preserve amounts and accounts, and reference
 Single-currency entries deliberately exclude FX. Account codes and journal reference lengths and the 1000-line cap are proposed internal constraints. Account chart, tenant boundaries, provider settlement rules and accounting policies require business confirmation.
 
 Example: verified wallet top-up debits gateway receivable and credits customer wallet liability, subject to actual provider settlement terms.
+
+For this commerce ledger, reject entries whose net effect is zero on every account; mixed directions on one account remain allowed if the entry has a real net effect. This is a product policy, not a universal accounting requirement. References reject surrounding whitespace and ISO control characters; uniqueness and namespace remain posting-layer responsibilities. A reversal candidate does not prove a refund or settlement occurred.

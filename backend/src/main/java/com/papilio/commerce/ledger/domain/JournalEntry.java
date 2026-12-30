@@ -24,7 +24,8 @@ public final class JournalEntry {
         this.id = Objects.requireNonNull(id, "id");
         this.reference = Objects.requireNonNull(reference, "reference");
         this.occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
-        if (reference.isBlank() || reference.length() > 128) {
+        if (reference.isBlank() || reference.length() > 128 || !reference.equals(reference.strip())
+                || reference.codePoints().anyMatch(Character::isISOControl)) {
             throw new IllegalArgumentException("Invalid journal reference");
         }
         Objects.requireNonNull(lines, "lines");
@@ -32,11 +33,15 @@ public final class JournalEntry {
             throw new IllegalArgumentException("Journal requires 2 to 1000 lines");
         }
         this.lines = List.copyOf(lines);
+        if (this.lines.size() < 2 || this.lines.size() > 1000) {
+            throw new IllegalArgumentException("Invalid journal snapshot size");
+        }
         this.currency = this.lines.getFirst().amount().currency();
         this.reversalOf = reversalOf;
         BigDecimal debit = BigDecimal.ZERO;
         BigDecimal credit = BigDecimal.ZERO;
         Map<UUID, Account> accounts = new HashMap<>();
+        Map<UUID, BigDecimal> netByAccount = new HashMap<>();
         for (JournalLine line : this.lines) {
             if (line.amount().currency() != currency) {
                 throw new CurrencyMismatchException(currency, line.amount().currency());
@@ -45,11 +50,17 @@ public final class JournalEntry {
             if (previous != null && !previous.equals(line.account())) {
                 throw new IllegalArgumentException("Conflicting account definitions");
             }
-            if (line.direction() == EntryDirection.DEBIT) debit = debit.add(line.amount().amount());
-            else credit = credit.add(line.amount().amount());
+            BigDecimal amount = line.amount().amount();
+            boolean isDebit = line.direction() == EntryDirection.DEBIT;
+            if (isDebit) debit = debit.add(amount);
+            else credit = credit.add(amount);
+            netByAccount.merge(line.account().id(), isDebit ? amount : amount.negate(), BigDecimal::add);
         }
         if (accounts.size() < 2 || debit.signum() == 0 || debit.compareTo(credit) != 0) {
             throw new IllegalArgumentException("Journal must balance across at least two accounts");
+        }
+        if (netByAccount.values().stream().allMatch(value -> value.signum() == 0)) {
+            throw new IllegalArgumentException("Journal must have a nonzero net effect on accounts");
         }
     }
 
