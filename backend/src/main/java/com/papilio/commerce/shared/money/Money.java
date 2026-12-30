@@ -5,13 +5,13 @@ import java.math.RoundingMode;
 import java.util.Objects;
 
 /** Immutable signed monetary value. No implicit rounding or currency conversion. */
-public record Money(BigDecimal amount, CurrencyCode currency) implements Comparable<Money> {
+public record Money(BigDecimal amount, CurrencyCode currency) {
     public Money {
         amount = MonetaryPolicy.normalize(amount, currency);
     }
 
     public static Money of(String amount, CurrencyCode currency) {
-        return new Money(new BigDecimal(amount), currency);
+        return new Money(MonetaryPolicy.parse(amount), currency);
     }
 
     public static Money zero(CurrencyCode currency) {
@@ -19,7 +19,7 @@ public record Money(BigDecimal amount, CurrencyCode currency) implements Compara
     }
 
     public static Money fromToman(BigDecimal toman) {
-        return new Money(Objects.requireNonNull(toman, "toman").movePointRight(1), CurrencyCode.IRR);
+        return new Money(MonetaryPolicy.checkedOperand(toman).movePointRight(1), CurrencyCode.IRR);
     }
 
     public Money add(Money other) {
@@ -37,16 +37,16 @@ public record Money(BigDecimal amount, CurrencyCode currency) implements Compara
     }
 
     public Money multiply(BigDecimal factor) {
-        return new Money(amount.multiply(Objects.requireNonNull(factor, "factor")), currency);
+        return new Money(amount.multiply(MonetaryPolicy.checkedOperand(factor)), currency);
     }
 
     public Money multiply(BigDecimal factor, RoundingMode rounding) {
         return new Money(MonetaryPolicy.normalize(
-                amount.multiply(Objects.requireNonNull(factor, "factor")), currency, rounding), currency);
+                amount.multiply(MonetaryPolicy.checkedOperand(factor)), currency, rounding), currency);
     }
 
     public Money divide(BigDecimal divisor, RoundingMode rounding) {
-        return new Money(amount.divide(Objects.requireNonNull(divisor, "divisor"),
+        return new Money(amount.divide(MonetaryPolicy.checkedOperand(divisor),
                 currency.scale(), Objects.requireNonNull(rounding, "rounding")), currency);
     }
 
@@ -54,7 +54,7 @@ public record Money(BigDecimal amount, CurrencyCode currency) implements Compara
     public boolean isPositive() { return amount.signum() > 0; }
     public boolean isNegative() { return amount.signum() < 0; }
 
-    @Override
+    /** Comparison is defined only within the same currency. */
     public int compareTo(Money other) {
         requireSameCurrency(other);
         return amount.compareTo(other.amount);

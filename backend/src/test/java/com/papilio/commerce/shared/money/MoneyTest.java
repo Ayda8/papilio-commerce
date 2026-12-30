@@ -95,4 +95,23 @@ class MoneyTest {
         assertThatThrownBy(() -> Money.of("not-money", CurrencyCode.USD)).isInstanceOf(NumberFormatException.class);
         assertThatThrownBy(() -> Money.zero(CurrencyCode.USD).add(null)).isInstanceOf(NullPointerException.class);
     }
+    @Test
+    void rejectsExtremeDecimalOperands() {
+        Money a = Money.of("1", CurrencyCode.USD);
+        BigDecimal tiny = new BigDecimal("1E-1000000000");
+        assertThatThrownBy(() -> Money.of("1E-1000000000", CurrencyCode.USD)).isInstanceOf(ArithmeticException.class);
+        assertThatThrownBy(() -> a.multiply(tiny)).isInstanceOf(ArithmeticException.class);
+        assertThatThrownBy(() -> a.divide(tiny, RoundingMode.DOWN)).isInstanceOf(ArithmeticException.class);
+        assertThatThrownBy(() -> Money.fromToman(tiny)).isInstanceOf(ArithmeticException.class);
+        assertThatThrownBy(() -> Money.of("0".repeat(257), CurrencyCode.USD)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void negativeRoundingAndOrdering() {
+        Money a = Money.of("-0.05", CurrencyCode.USD);
+        assertThat(a.multiply(new BigDecimal("0.5"), RoundingMode.HALF_UP)).isEqualTo(Money.of("-0.03", CurrencyCode.USD));
+        assertThat(a.multiply(new BigDecimal("0.5"), RoundingMode.HALF_EVEN)).isEqualTo(Money.of("-0.02", CurrencyCode.USD));
+        assertThat(a.compareTo(Money.zero(CurrencyCode.USD))).isNegative();
+        assertThat(Money.zero(CurrencyCode.USD).compareTo(a)).isPositive();
+    }
 }
